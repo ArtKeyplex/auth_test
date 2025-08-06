@@ -4,51 +4,54 @@ import (
 	"auth_test/configs"
 	"auth_test/internal"
 	"auth_test/internal/service"
-	"auth_test/internal/store"
-	"context"
+	user "auth_test/internal/store"
+	"database/sql"
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 	"github.com/rs/zerolog"
 	"os"
 )
 
 func main() {
-	ctx := context.Background()
-	logFile, err := os.OpenFile("app.log", os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
-	if err != nil {
-		panic(err)
-	}
-	defer logFile.Close()
-	log := zerolog.New(logFile).With().Timestamp().Logger()
+	// ctx := context.Background()
+	
+	log := zerolog.New(os.Stdout).With().Timestamp().Logger()
 
 	// Загружаем конфиг
 	config, err := configs.LoadConfig()
 	if err != nil {
-		log.Error().Err(err).Msg("failed to load config")
+		log.Fatal().Msg("failed to load config")
 		return
 	}
 	log.Info().Msg("config loaded")
 
-	// Подключаемся к PSQL
-	db, err := store.InitDb(ctx, config)
+	conn, err := sql.Open("pgx", config.DSN)
 	if err != nil {
 		log.Fatal().Err(err).Msg("failed to connect to database")
 	}
-	defer db.Close(ctx)
 	log.Info().Msg("connected to database")
 
-	// Инициализируем наше хранилище
-	newStore := store.NewPostgresUserStore(db)
-	// Создаем тип, удовлетворяющий интерфейсу UserService
-	userService := service.NewUserService(newStore, []byte(config.JwtSecret))
-
-	// Создаем обработчики http-запросов
-	loginHandler := internal.NewHandler("login", userService)
-	verifyHandler := internal.NewHandler("verify", userService)
-
-	// Создаем сервер
-	srv := internal.NewServer(loginHandler.ServeHTTP, verifyHandler.ServeHTTP)
-	log.Info().Str("PORT", srv.Addr).Msg("starting server")
-	if err := srv.ListenAndServe(); err != nil {
-		log.Fatal().Err(err).Msg("server stopped")
+	// отдельный файл
+	if err = goose.Up(conn, "./migrations"); err != nil {
+		log.Fatal().Err(err).Msg("failed to migrate database")
 	}
 
+	defer func(conn *sql.DB) {
+		if err = conn.Close(); err != nil {
+			log.Fatal().Err(err).Msg("failed to close connection")
+		}
+	}(conn)
+
+	newStore := user.NewPostgresUserStore(conn)
+
+	userService := service.NewUserService(newStore, []byte(config.JwtSecret))
+
+	app := internal.NewApp(userService, config)
+
+	srv := internal.NewServer(log, &app)
+
+	log.Info().Str("PORT", srv.Addr).Msg("starting server")
+	if err = srv.ListenAndServe(); err != nil {
+		log.Fatal().Err(err).Msg("server stopped")
+	}
 }

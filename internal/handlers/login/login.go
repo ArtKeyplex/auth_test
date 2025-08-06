@@ -59,11 +59,12 @@ func (h *LoginHandler) Login(w http.ResponseWriter, r *http.Request) {
 	response := loginResponse{Token: token}
 
 	var buff bytes.Buffer
-	if err := json.NewEncoder(&buff).Encode(response); err != nil {
+	if err = json.NewEncoder(&buff).Encode(response); err != nil {
 		log.Error().Err(err).Msg("Error encoding response to JSON")
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
+
 	w.WriteHeader(http.StatusOK)
 	w.Write(buff.Bytes())
 }

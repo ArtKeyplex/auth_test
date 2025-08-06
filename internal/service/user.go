@@ -8,18 +8,18 @@ import (
 )
 
 type UserService interface {
-	ValidateCredentials(username, password string) (bool, error)
-	GenerateToken(username string) (string, error)
+	ValidateCredentials(login, password string) (bool, error)
+	GenerateToken(login string) (string, error)
 	RefreshToken(token string) (string, error)
 }
 
 type User struct {
-	Username string
+	Login    string
 	Password string
 }
 
 type UserStore interface {
-	Get(username string) (*User, error)
+	Get(Login string) (*User, error)
 }
 
 type userService struct {
@@ -35,8 +35,8 @@ func NewUserService(store UserStore, jwtSecret []byte) UserService {
 }
 
 // ValidateCredentials проверяет есть ли юзер с таким паролем
-func (us *userService) ValidateCredentials(username, password string) (bool, error) {
-	user, err := us.store.Get(username)
+func (us *userService) ValidateCredentials(login, password string) (bool, error) {
+	user, err := us.store.Get(login)
 	if err != nil {
 		log.Info().Msg("login is incorrect")
 		return false, ErrUserNotFound
@@ -51,9 +51,9 @@ func (us *userService) ValidateCredentials(username, password string) (bool, err
 }
 
 // GenerateToken генерирует новый токен
-func (us *userService) GenerateToken(username string) (string, error) {
+func (us *userService) GenerateToken(login string) (string, error) {
 	claims := jwt.StandardClaims{
-		Subject:   username,
+		Subject:   login,
 		ExpiresAt: time.Now().Add(60 * time.Minute).Unix(), // 3600 sec = 1 hour
 		IssuedAt:  time.Now().Unix(),
 	}

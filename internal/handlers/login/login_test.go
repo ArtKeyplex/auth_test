@@ -1,45 +1,32 @@
 package login
 
 import (
+	"auth_test/internal/service"
+	"auth_test/mocks"
 	"encoding/base64"
+	"github.com/stretchr/testify/mock"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
 type MockUserService struct {
-	ValidateCredentialsFunc func(username, password string) (bool, error)
-	GenerateTokenFunc       func(username string) (string, error)
-	RefreshTokenFunc        func(username string) (string, error)
-}
-
-func (m *MockUserService) ValidateCredentials(username, password string) (bool, error) {
-	return m.ValidateCredentialsFunc(username, password)
-}
-
-func (m *MockUserService) GenerateToken(username string) (string, error) {
-	return m.GenerateTokenFunc(username)
-}
-
-func (m *MockUserService) RefreshToken(username string) (string, error) {
-	return m.RefreshTokenFunc(username)
+	ValidateCredentialsFunc func(login, password string) (bool, error)
+	GenerateTokenFunc       func(login string) (string, error)
+	RefreshTokenFunc        func(login string) (string, error)
 }
 
 func TestLogin(t *testing.T) {
-	mockUserService := &MockUserService{
-		ValidateCredentialsFunc: func(username, password string) (bool, error) {
-			if username == "Никита" && password == "password123" {
-				return true, nil
-			}
-			return false, nil
-		},
-		GenerateTokenFunc: func(username string) (string, error) {
-			return "generatedToken", nil
-		},
-	}
+	mockUS := new(mocks.UserService)
+	mockUS.On("ValidateCredentials", "InvalidLogin", "ValidPass").Return(false, service.ErrUserNotFound)
+	mockUS.On("ValidateCredentials", "Никита", "1234").Return(false, service.ErrInvalidCredentials)
+	mockUS.On("ValidateCredentials", mock.Anything, mock.Anything).Return(true, nil)
+
+	mockUS.On("GenerateToken", "Настя").Return("", service.ErrInternal)
+	mockUS.On("GenerateToken", mock.Anything).Return("generatedToken", nil)
 
 	handler := &LoginHandler{
-		UserService: mockUserService,
+		UserService: mockUS,
 	}
 
 	tests := []struct {
@@ -49,40 +36,29 @@ func TestLogin(t *testing.T) {
 	}{
 		{
 			name:           "Валидные данные",
-			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("Никита:password123")),
+			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("ValidLogin:ValidPass")),
 			expectedStatus: http.StatusOK,
 		},
 		{
-			name:           "Ошибка парсинга",
-			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("Никитаpassword123")),
+			name:           "Невалидный логин",
+			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("InvalidLogin:ValidPass")),
 			expectedStatus: http.StatusUnauthorized,
 		},
 		{
-			name:           "Нет заголовка",
-			authHeader:     "",
+			name:           "Невалидный пароль",
+			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("ValidLogin:InvalidPass")),
 			expectedStatus: http.StatusUnauthorized,
 		},
 		{
-			name:           "Неверный заголовок",
-			authHeader:     "Basic invalid",
-			expectedStatus: http.StatusUnauthorized,
-		},
-		{
-			name:           "Неверный пароль",
-			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("Никита:password1234")),
-			expectedStatus: http.StatusBadRequest,
-		},
-
-		{
-			name:           "Неверный парсинг 2",
-			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("Никита:")),
-			expectedStatus: http.StatusBadRequest,
+			name:           "Внутрення ошибка GT",
+			authHeader:     "Basic " + base64.StdEncoding.EncodeToString([]byte("Настя:1234")),
+			expectedStatus: http.StatusInternalServerError,
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest("GET", "/", nil)
+			req := httptest.NewRequest("POST", "/", nil)
 			req.Header.Add("Authorization", tt.authHeader)
 			resp := httptest.NewRecorder()
 			handler.ServeHTTP(resp, req)

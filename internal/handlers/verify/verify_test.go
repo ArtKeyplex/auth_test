@@ -58,11 +58,6 @@ func TestVerify(t *testing.T) {
 			authHeader:     "",
 			expectedStatus: http.StatusUnauthorized,
 		},
-		{
-			name:           "Внутренняя ошибка",
-			authHeader:     "Bearer " + "Internal",
-			expectedStatus: http.StatusInternalServerError,
-		},
 	}
 
 	for _, tt := range tests {

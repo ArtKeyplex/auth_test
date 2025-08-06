@@ -1,41 +1,49 @@
 package internal
 
 import (
+	"auth_test/configs"
 	"auth_test/internal/handlers/login"
 	"auth_test/internal/handlers/verify"
+	"auth_test/internal/middleware/logging"
+	"auth_test/internal/middleware/timeout"
 	"auth_test/internal/service"
+	"github.com/rs/zerolog"
 	"net/http"
-	"time"
+	"strconv"
 )
 
-func NewHandler(handlerType string, userService service.UserService) http.Handler {
-	switch handlerType {
-	case "verify":
-		return &verify.VerifyHandler{
-			UserService: userService,
-		}
-	case "login":
-		return &login.LoginHandler{
-			UserService: userService,
-		}
-	default:
-		return nil
-	}
+type App struct {
+	LoginHandler  http.Handler
+	VerifyHandler http.Handler
+	Cfg           *configs.Config
 }
 
-func NewServer(loginHandler http.HandlerFunc, verifyHandler http.HandlerFunc) *http.Server {
+func NewApp(userService service.UserService, cfg *configs.Config) App {
+	verifyHandler := &verify.VerifyHandler{
+		UserService: userService,
+	}
+	loginHandler := &login.LoginHandler{
+		UserService: userService,
+	}
+
+	startApp := App{loginHandler, verifyHandler, cfg}
+	return startApp
+}
+
+func NewServer(baseLogger zerolog.Logger, app *App) *http.Server {
 	mux := http.NewServeMux()
 
-	// Регистрируем маршруты
-	mux.HandleFunc("/login", loginHandler)
-	mux.HandleFunc("/verify", verifyHandler)
+	mux.HandleFunc("/login", timeout.TimeoutMiddleware(app.LoginHandler, app.Cfg.RequestTimeout).ServeHTTP)
+	mux.HandleFunc("/verify", timeout.TimeoutMiddleware(app.VerifyHandler, app.Cfg.RequestTimeout).ServeHTTP)
+
+	handler := logging.Logging(baseLogger)(mux)
 
 	srv := &http.Server{
-		Addr:         ":8080", // порт, на котором слушаем
-		Handler:      mux,     // наш mux с маршрутами
-		ReadTimeout:  5 * time.Second,
-		WriteTimeout: 10 * time.Second,
-		IdleTimeout:  120 * time.Second,
+		Addr:         ":" + strconv.Itoa(app.Cfg.Port), // порт, на котором слушаем
+		Handler:      handler,                          // наш mux с маршрутами
+		ReadTimeout:  app.Cfg.ReadTimeout,
+		WriteTimeout: app.Cfg.WriteTimeout,
+		IdleTimeout:  app.Cfg.IdleTimeout,
 	}
 	return srv
 }

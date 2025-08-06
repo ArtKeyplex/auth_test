@@ -31,6 +31,7 @@ func (h *VerifyHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	}
 	token := strings.TrimPrefix(authHeader, "Bearer ")
 	newToken, err := h.UserService.RefreshToken(token)
+
 	if errors.Is(err, service.ErrTokenGeneration) {
 		log.Error().Err(service.ErrTokenGeneration).Msg("Token generation failed")
 		http.Error(w, "internal error", http.StatusInternalServerError)
@@ -41,7 +42,6 @@ func (h *VerifyHandler) Verify(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid token", http.StatusUnauthorized)
 		return
 	}
-
 	w.Header().Set("Content-Type", "application/json")
 	response := verifyResponse{newToken}
 

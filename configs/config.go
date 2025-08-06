@@ -4,13 +4,18 @@ import (
 	"github.com/joho/godotenv"
 	"github.com/kelseyhightower/envconfig"
 	"github.com/rs/zerolog/log"
+	"time"
 )
 
 type Config struct {
-	AppName   string `envconfig:"APP_NAME" default:"AuthService"`
-	JwtSecret string `envconfig:"JWT_SECRET"`
-	Port      int    `envconfig:"PORT"`
-	DSN       string `envconfig:"DSN"`
+	AppName        string        `envconfig:"APP_NAME"`
+	JwtSecret      string        `envconfig:"JWT_SECRET"`
+	Port           int           `envconfig:"PORT"`
+	DSN            string        `envconfig:"DSN"`
+	ReadTimeout    time.Duration `envconfig:"HTTP_READ_TIMEOUT"`
+	WriteTimeout   time.Duration `envconfig:"HTTP_WRITE_TIMEOUT"`
+	IdleTimeout    time.Duration `envconfig:"HTTP_IDLE_TIMEOUT"`
+	RequestTimeout time.Duration `envconfig:"HTTP_REQUEST_TIMEOUT"`
 }
 
 func LoadConfig() (*Config, error) {

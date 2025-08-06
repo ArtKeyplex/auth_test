@@ -14,8 +14,6 @@ var (
 	ErrUnsupportedSigningMethod = errors.New("unsupported signing method")
 	ErrTokenSigning             = errors.New("failed to sign JWT token")
 	ErrInvalidCredentials       = errors.New("invalid credentials")
-
-	SqlQuerySyntaxError = errors.New("sql query syntax error")
-	NullNotAllowedError = errors.New("sql insert null into not null error")
-	SomethingWrongError = errors.New("something wrong")
+	ErrInternal                 = errors.New("something wrong")
+	ErrDBConnection             = errors.New("database connection error")
 )
