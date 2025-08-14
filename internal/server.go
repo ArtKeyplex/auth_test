@@ -36,7 +36,7 @@ func NewServer(baseLogger zerolog.Logger, app *App) *http.Server {
 	mux.HandleFunc("/login", timeout.TimeoutMiddleware(app.LoginHandler, app.Cfg.RequestTimeout).ServeHTTP)
 	mux.HandleFunc("/verify", timeout.TimeoutMiddleware(app.VerifyHandler, app.Cfg.RequestTimeout).ServeHTTP)
 
-	handler := logging.Logging(baseLogger)(mux)
+	handler := logging.Logging(mux)
 
 	srv := &http.Server{
 		Addr:         ":" + strconv.Itoa(app.Cfg.Port), // порт, на котором слушаем

@@ -19,7 +19,7 @@ type MockUserService struct {
 func TestLogin(t *testing.T) {
 	mockUS := new(mocks.UserService)
 	mockUS.On("ValidateCredentials", "InvalidLogin", "ValidPass").Return(false, service.ErrUserNotFound)
-	mockUS.On("ValidateCredentials", "Никита", "1234").Return(false, service.ErrInvalidCredentials)
+	mockUS.On("ValidateCredentials", "ValidLogin", "InvalidPass").Return(false, service.ErrInvalidCredentials)
 	mockUS.On("ValidateCredentials", mock.Anything, mock.Anything).Return(true, nil)
 
 	mockUS.On("GenerateToken", "Настя").Return("", service.ErrInternal)

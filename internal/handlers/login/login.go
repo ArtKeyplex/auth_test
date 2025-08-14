@@ -4,6 +4,7 @@ import (
 	"auth_test/internal/service"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"github.com/rs/zerolog/log"
 	"net/http"
 )
@@ -28,15 +29,15 @@ func (h *LoginHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	valid, err := h.UserService.ValidateCredentials(username, password)
+	_, err := h.UserService.ValidateCredentials(username, password)
 	// TODO: connection error
-	if err != nil {
+	if errors.Is(err, service.ErrUserNotFound) {
 		log.Error().Err(err).Msg("Error validating username")
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return
 	}
 
-	if !valid {
+	if errors.Is(err, service.ErrInvalidCredentials) {
 		log.Error().Msg("Error validating password")
 		http.Error(w, "invalid credentials", http.StatusUnauthorized)
 		return

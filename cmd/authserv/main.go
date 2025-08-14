@@ -14,11 +14,11 @@ import (
 
 func main() {
 	// ctx := context.Background()
-	
+
 	log := zerolog.New(os.Stdout).With().Timestamp().Logger()
 
 	// Загружаем конфиг
-	config, err := configs.LoadConfig()
+	config, err := configs.LoadConfig("viper")
 	if err != nil {
 		log.Fatal().Msg("failed to load config")
 		return
